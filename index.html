@@ -1084,6 +1084,122 @@
         .dup-word { font-weight: 700; color: #1f2937; word-break: break-word; }
         .dup-units { font-size: 13px; color: #b45309; font-weight: 600; text-align: right; flex-shrink: 0; max-width: 58%; }
 
+        /* 单元排序弹窗 */
+        .unit-sort-list {
+            max-height: 55vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            margin: 10px 0 14px 0;
+            padding: 2px;
+        }
+
+        .unit-sort-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f9fafb;
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 10px;
+            margin-bottom: 8px;
+            transition: transform 0.12s, background-color 0.12s, border-color 0.12s;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .unit-sort-row.current-unit {
+            border-color: #c7d2fe;
+            background: #eef2ff;
+        }
+
+        .unit-sort-row.dragging {
+            background: var(--drag-bg);
+            border-color: #facc15;
+            transform: scale(1.02);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+            position: relative;
+            z-index: 10;
+        }
+
+        .unit-sort-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            background: #e5e7eb;
+            color: #4b5563;
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .unit-sort-row.current-unit .unit-sort-num {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .unit-sort-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .unit-sort-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .unit-sort-count {
+            font-size: 12px;
+            color: var(--muted);
+            flex-shrink: 0;
+        }
+
+        .unit-sort-btns {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .unit-move-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #fff;
+            color: #4b5563;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .unit-move-btn:disabled { opacity: 0.3; cursor: default; }
+        .unit-move-btn:active:not(:disabled) { background: #e5e7eb; }
+
+        .unit-drag-handle {
+            width: 34px;
+            height: 32px;
+            color: #94a3b8;
+            font-size: 22px;
+            cursor: grab;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+        }
+
         /* 轻量提示 Toast */
         #toast {
             position: fixed;
@@ -1173,6 +1289,7 @@
             </div>
         </div>
 
+        <button class="tool-btn" onclick="openUnitSortModal()" style="width:100%; margin-bottom:8px; color:#4f46e5; background:#eef2ff; border-color:#c7d2fe;">↕️ 调整单元顺序（拖动排序）</button>
         <div class="tool-grid">
             <button class="tool-btn" onclick="removeDuplicates()" style="color:#b45309; background:#fffbeb; border-color:#fde68a;">🧹 清理重复词</button>
             <button class="tool-btn" onclick="document.getElementById('fileInput').click()">⬆️ 智能导入 JSON</button>
@@ -1284,6 +1401,10 @@
         <textarea id="editHrInput" class="input-box" rows="2" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
         <label class="modal-label" for="editCnInput">中文释义</label>
         <textarea id="editCnInput" class="input-box" rows="2"></textarea>
+        <div id="editUnitWrap">
+            <label class="modal-label" for="editUnitSelect">所属单元（切换可直接转入其他单元）</label>
+            <select id="editUnitSelect" class="input-box"></select>
+        </div>
         <div style="display:flex; gap:8px; margin-bottom:4px;">
             <button id="editToggleNbBtn" class="mode-btn" style="flex:1;" onclick="toggleEditWordNotebook()">📕 加入错题本</button>
             <button class="mode-btn" style="flex:1; background:#fef2f2; color:#dc2626; border-color:#fecaca;" onclick="deleteEditingWord()">🗑️ 删除此词</button>
@@ -1309,6 +1430,19 @@
             <button class="mode-btn" onclick="closeDupModal()">返回修改</button>
             <button id="dupKeepBtn" class="mode-btn" style="color:#b45309; background:#fffbeb; border-color:#fde68a;">仍全部保存</button>
         </div>
+    </div>
+</div>
+
+<!-- 单元排序弹窗 -->
+<div id="unitSortModal" class="modal-backdrop" onclick="if(event.target===this) closeUnitSortModal()">
+    <div class="modal-sheet">
+        <div class="panel-title">
+            <span>↕️ 调整单元顺序</span>
+            <button class="pill-btn" onclick="closeUnitSortModal()">完成</button>
+        </div>
+        <div style="font-size:13px; color:var(--muted); margin-top:-6px;">按住右侧 <strong>≡</strong> 直接上下拖动，或点击 ↑ ↓ 微调顺序</div>
+        <div id="unitSortList" class="unit-sort-list"></div>
+        <button class="start-btn" style="margin-top:0; padding:12px; min-height:44px;" onclick="closeUnitSortModal()">完成保存</button>
     </div>
 </div>
 
@@ -2239,6 +2373,21 @@
         const w = list[wordIdx];
         document.getElementById('editHrInput').value = w.hr;
         document.getElementById('editCnInput').value = w.cn || '';
+
+        const unitWrap = document.getElementById('editUnitWrap');
+        const unitSel = document.getElementById('editUnitSelect');
+        if (!isNb && appData.length > 1) {
+            unitSel.innerHTML = '';
+            appData.forEach((u, i) => {
+                const suffix = i === unitIdx ? '（当前）' : '';
+                unitSel.add(new Option(`${u.name} (${u.words.length} 词)${suffix}`, String(i)));
+            });
+            unitSel.value = String(unitIdx);
+            unitWrap.style.display = 'block';
+        } else {
+            unitWrap.style.display = 'none';
+        }
+
         updateEditNbBtn(w.hr);
         document.getElementById('editModal').style.display = 'flex';
     }
@@ -2261,12 +2410,194 @@
         const cn = sanitizeWordText(document.getElementById('editCnInput').value, false);
         if (!hr) return showToast('克罗地亚语不能为空');
 
+        if (!isNb && appData.length > 1) {
+            const targetUnitIdx = parseInt(document.getElementById('editUnitSelect').value, 10);
+            if (!isNaN(targetUnitIdx) && targetUnitIdx !== unitIdx && appData[targetUnitIdx]) {
+                const targetUnit = appData[targetUnitIdx];
+                const existsInTarget = targetUnit.words.some(w => w.hr.toLowerCase() === hr.toLowerCase());
+                if (existsInTarget && !confirm(`「${targetUnit.name}」中已存在「${hr.replace(/\n/g, ' / ')}」，仍要转入吗？`)) {
+                    return;
+                }
+                appData[unitIdx].words.splice(wordIdx, 1);
+                targetUnit.words.push({ hr, cn });
+                saveData();
+                closeEditModal();
+                render();
+                showToast(`已转入「${targetUnit.name}」`);
+                return;
+            }
+        }
+
         const list = isNb ? notebook : appData[unitIdx].words;
         list[wordIdx] = { hr, cn };
         saveData();
         closeEditModal();
         render();
         showToast('已保存修改');
+    }
+
+    // --- 单元整体拖动排序（支持触摸拖动 + 鼠标拖动 + ↑↓微调） ---
+    let unitDragEl = null;
+
+    function openUnitSortModal() {
+        if (appData.length < 2) {
+            showToast('至少需要 2 个单元才能调整顺序');
+            return;
+        }
+        renderUnitSortList();
+        document.getElementById('unitSortModal').style.display = 'flex';
+    }
+
+    function closeUnitSortModal() {
+        document.getElementById('unitSortModal').style.display = 'none';
+        unitDragEl = null;
+    }
+
+    function moveUnitByStep(idx, delta) {
+        const nextIdx = idx + delta;
+        if (nextIdx < 0 || nextIdx >= appData.length) return;
+        const activeRef = appData[currentUnitIdx];
+        const [moved] = appData.splice(idx, 1);
+        appData.splice(nextIdx, 0, moved);
+        if (activeRef) currentUnitIdx = Math.max(0, appData.indexOf(activeRef));
+        saveData();
+        render();
+        renderUnitSortList();
+    }
+
+    function rebuildUnitsFromSortDOM() {
+        const activeRef = appData[currentUnitIdx];
+        const rows = document.querySelectorAll('#unitSortList .unit-sort-row');
+        const reordered = [];
+        rows.forEach(row => {
+            const idx = parseInt(row.dataset.unitIdx, 10);
+            if (!isNaN(idx) && appData[idx]) reordered.push(appData[idx]);
+        });
+        if (reordered.length === appData.length) {
+            appData = reordered;
+            if (activeRef) currentUnitIdx = Math.max(0, appData.indexOf(activeRef));
+            saveData();
+            render();
+            renderUnitSortList();
+            showToast('单元顺序已更新');
+        }
+    }
+
+    function performUnitDrag(x, y) {
+        if (!unitDragEl) return;
+        const list = document.getElementById('unitSortList');
+        const rect = list.getBoundingClientRect();
+        if (y < rect.top + 36) list.scrollTop -= 10;
+        else if (y > rect.bottom - 36) list.scrollTop += 10;
+
+        const target = document.elementFromPoint(x, y);
+        const targetRow = target ? target.closest('.unit-sort-row') : null;
+        if (targetRow && targetRow !== unitDragEl && targetRow.parentNode === list) {
+            const children = Array.from(list.children);
+            const dragIndex = children.indexOf(unitDragEl);
+            const targetIndex = children.indexOf(targetRow);
+            if (dragIndex < targetIndex) list.insertBefore(unitDragEl, targetRow.nextSibling);
+            else list.insertBefore(unitDragEl, targetRow);
+        }
+    }
+
+    function renderUnitSortList() {
+        const list = document.getElementById('unitSortList');
+        list.innerHTML = '';
+
+        appData.forEach((u, i) => {
+            const row = document.createElement('div');
+            row.className = 'unit-sort-row' + (!isViewingNotebook && i === currentUnitIdx ? ' current-unit' : '');
+            row.dataset.unitIdx = String(i);
+
+            const num = document.createElement('span');
+            num.className = 'unit-sort-num';
+            num.textContent = String(i + 1);
+
+            const info = document.createElement('div');
+            info.className = 'unit-sort-info';
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'unit-sort-name';
+            nameSpan.textContent = u.name;
+            const countSpan = document.createElement('span');
+            countSpan.className = 'unit-sort-count';
+            countSpan.textContent = `${u.words.length} 词`;
+            info.appendChild(nameSpan);
+            info.appendChild(countSpan);
+
+            const btns = document.createElement('div');
+            btns.className = 'unit-sort-btns';
+
+            const upBtn = document.createElement('button');
+            upBtn.className = 'unit-move-btn';
+            upBtn.textContent = '↑';
+            upBtn.disabled = i === 0;
+            upBtn.setAttribute('aria-label', '上移');
+            upBtn.onclick = () => moveUnitByStep(i, -1);
+
+            const downBtn = document.createElement('button');
+            downBtn.className = 'unit-move-btn';
+            downBtn.textContent = '↓';
+            downBtn.disabled = i === appData.length - 1;
+            downBtn.setAttribute('aria-label', '下移');
+            downBtn.onclick = () => moveUnitByStep(i, 1);
+
+            const handle = document.createElement('div');
+            handle.className = 'unit-drag-handle';
+            handle.textContent = '≡';
+            handle.setAttribute('aria-label', '按住拖动排序');
+
+            // 触摸即时拖动（iPhone）
+            handle.addEventListener('touchstart', (e) => {
+                if (e.cancelable) e.preventDefault();
+                unitDragEl = row;
+                row.classList.add('dragging');
+            }, { passive: false });
+            handle.addEventListener('touchmove', (e) => {
+                if (!unitDragEl) return;
+                if (e.cancelable) e.preventDefault();
+                const t = e.touches[0];
+                performUnitDrag(t.clientX, t.clientY);
+            }, { passive: false });
+            const endTouch = () => {
+                if (!unitDragEl) return;
+                unitDragEl.classList.remove('dragging');
+                unitDragEl = null;
+                rebuildUnitsFromSortDOM();
+            };
+            handle.addEventListener('touchend', endTouch);
+            handle.addEventListener('touchcancel', endTouch);
+
+            // 鼠标即时拖动（电脑端）
+            handle.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                unitDragEl = row;
+                row.classList.add('dragging');
+                const onMove = (ev) => {
+                    ev.preventDefault();
+                    performUnitDrag(ev.clientX, ev.clientY);
+                };
+                const onUp = () => {
+                    document.removeEventListener('mousemove', onMove);
+                    document.removeEventListener('mouseup', onUp);
+                    if (!unitDragEl) return;
+                    unitDragEl.classList.remove('dragging');
+                    unitDragEl = null;
+                    rebuildUnitsFromSortDOM();
+                };
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onUp);
+            });
+
+            btns.appendChild(upBtn);
+            btns.appendChild(downBtn);
+            btns.appendChild(handle);
+
+            row.appendChild(num);
+            row.appendChild(info);
+            row.appendChild(btns);
+            list.appendChild(row);
+        });
     }
 
     function toggleEditWordNotebook() {
